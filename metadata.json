@@ -1,0 +1,8 @@
+{
+  "name": "sengraLINKS",
+  "description": "A personal link-in-bio and digital identity platform with dark blue glassmorphism, customizable social links, About profile, QR sharing, and Firebase-backed admin management.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

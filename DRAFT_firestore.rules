@@ -1,0 +1,251 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core identity and validation primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'ar5057747@gmail.com' ||
+        (exists(/databases/$(database)/documents/site/owner) &&
+         get(/databases/$(database)/documents/site/owner).data.uid == request.auth.uid) ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidAboutMap(about) {
+      return about is map &&
+        about.keys().hasAll([
+          'aboutMe', 'introduction', 'journey', 'skillsInterests',
+          'achievements', 'goals', 'contactEmail', 'contactLocation', 'contactNote'
+        ]) &&
+        about.keys().hasOnly([
+          'aboutMe', 'introduction', 'journey', 'skillsInterests',
+          'achievements', 'goals', 'contactEmail', 'contactLocation', 'contactNote'
+        ]) &&
+        about.aboutMe is string && about.aboutMe.size() <= 2000 &&
+        about.introduction is string && about.introduction.size() <= 2000 &&
+        about.journey is string && about.journey.size() <= 3000 &&
+        about.skillsInterests is string && about.skillsInterests.size() <= 2000 &&
+        about.achievements is string && about.achievements.size() <= 2000 &&
+        about.goals is string && about.goals.size() <= 2000 &&
+        about.contactEmail is string && about.contactEmail.size() <= 160 &&
+        about.contactLocation is string && about.contactLocation.size() <= 120 &&
+        about.contactNote is string && about.contactNote.size() <= 500;
+    }
+
+    function isValidSiteConfig(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'siteName', 'logoUrl', 'displayName', 'username',
+          'bio', 'avatarUrl', 'theme', 'about', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'siteName', 'logoUrl', 'displayName', 'username',
+          'bio', 'avatarUrl', 'theme', 'backgroundStyle', 'about', 'ownerUid', 'updatedAt'
+        ]) &&
+        data.siteName is string && data.siteName.size() >= 1 && data.siteName.size() <= 60 &&
+        data.logoUrl is string && data.logoUrl.size() <= 180000 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 40 &&
+        data.username.matches('^[a-zA-Z0-9._-]+$') &&
+        data.bio is string && data.bio.size() <= 320 &&
+        data.avatarUrl is string && data.avatarUrl.size() <= 180000 &&
+        data.theme is string && (data.theme == 'blue' || data.theme == 'dark' || data.theme == 'light') &&
+        (!('backgroundStyle' in data) || (data.backgroundStyle is string && data.backgroundStyle in ['waves', 'prism', 'horizon', 'architectural', 'mesh'])) &&
+        isValidAboutMap(data.about) &&
+        isValidId(data.ownerUid) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLinkItem(data) {
+      return data is map &&
+        data.keys().hasAll([
+          'title', 'url', 'subtitle', 'platform', 'icon',
+          'order', 'isActive', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'title', 'url', 'subtitle', 'platform', 'icon',
+          'order', 'isActive', 'ownerUid', 'createdAt', 'updatedAt'
+        ]) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+        data.url is string && data.url.size() >= 1 && data.url.size() <= 500 &&
+        data.subtitle is string && data.subtitle.size() <= 120 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 32 &&
+        data.platform.matches('^[a-z0-9_-]+$') &&
+        data.icon is string && data.icon.size() >= 1 && data.icon.size() <= 32 &&
+        data.icon.matches('^[a-z0-9_-]+$') &&
+        data.order is number && data.order >= 0 && data.order <= 10000 &&
+        data.isActive is bool &&
+        isValidId(data.ownerUid) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSiteOwner(data) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'claimedAt']) &&
+        data.keys().hasOnly(['uid', 'claimedAt']) &&
+        isValidId(data.uid) &&
+        data.claimedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data is map &&
+        data.keys().hasAll(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'displayName', 'createdAt', 'updatedAt']) &&
+        isValidId(data.uid) &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        data.displayName is string && data.displayName.size() <= 80 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // Ownership claim document (no PII)
+    match /site/owner {
+      allow get: if isSignedIn();
+      allow list: if false;
+      allow create: if isVerified() &&
+        !exists(/databases/$(database)/documents/site/owner) &&
+        isValidSiteOwner(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().claimedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    // Explicit admin allowlist documents (console/admin-managed)
+    match /admins/{adminId} {
+      allow get: if isSignedIn() && isValidId(adminId) && (request.auth.uid == adminId || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+
+    // Public published site profile & About data
+    match /site/public {
+      allow get: if true;
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidSiteConfig(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidSiteConfig(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'logoUrl', 'displayName', 'username',
+          'bio', 'avatarUrl', 'theme', 'backgroundStyle', 'about', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /links/{linkId} {
+        allow get: if isValidId(linkId) && (existing().isActive == true || isAdmin());
+        allow list: if existing().isActive == true || isAdmin();
+        allow create: if isAdmin() &&
+          isValidId(linkId) &&
+          isValidLinkItem(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isAdmin() &&
+          isValidId(linkId) &&
+          isValidLinkItem(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'url', 'subtitle', 'platform', 'icon',
+            'order', 'isActive', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(linkId);
+      }
+    }
+
+    // Draft site profile & links (owner-only preview & staging)
+    match /site/draft {
+      allow get: if isAdmin();
+      allow list: if false;
+      allow create: if isAdmin() &&
+        isValidSiteConfig(incoming()) &&
+        incoming().ownerUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+      allow update: if isAdmin() &&
+        isValidSiteConfig(incoming()) &&
+        incoming().ownerUid == existing().ownerUid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'siteName', 'logoUrl', 'displayName', 'username',
+          'bio', 'avatarUrl', 'theme', 'backgroundStyle', 'about', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /links/{linkId} {
+        allow get: if isAdmin() && isValidId(linkId);
+        allow list: if isAdmin();
+        allow create: if isAdmin() &&
+          isValidId(linkId) &&
+          isValidLinkItem(incoming()) &&
+          incoming().ownerUid == request.auth.uid &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isAdmin() &&
+          isValidId(linkId) &&
+          isValidLinkItem(incoming()) &&
+          incoming().ownerUid == existing().ownerUid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'url', 'subtitle', 'platform', 'icon',
+            'order', 'isActive', 'updatedAt'
+          ]);
+        allow delete: if isAdmin() && isValidId(linkId);
+      }
+    }
+
+    // Strictly isolated private user profiles
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isSignedIn() &&
+        isValidId(userId) &&
+        request.auth.uid == userId &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

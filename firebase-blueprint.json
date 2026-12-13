@@ -1,0 +1,231 @@
+{
+  "entities": {
+    "SiteConfig": {
+      "title": "SiteConfig",
+      "description": "Published or draft site profile, branding, theme, and About page content for sengraLINKS.",
+      "type": "object",
+      "properties": {
+        "siteName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Brand or website title."
+        },
+        "logoUrl": {
+          "type": "string",
+          "maxLength": 180000,
+          "description": "Optional custom logo URL or compressed data URL; empty uses default geometric mark."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public profile display name."
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9._-]+$",
+          "description": "Public handle without @ prefix."
+        },
+        "bio": {
+          "type": "string",
+          "maxLength": 320,
+          "description": "Short personal bio shown on the homepage."
+        },
+        "avatarUrl": {
+          "type": "string",
+          "maxLength": 180000,
+          "description": "Profile picture URL or compressed data URL."
+        },
+        "theme": {
+          "type": "string",
+          "enum": ["blue", "dark", "light"],
+          "description": "Active public site color theme."
+        },
+        "backgroundStyle": {
+          "type": "string",
+          "enum": ["waves", "prism", "horizon", "architectural", "mesh"],
+          "description": "Selected atmospheric background preset."
+        },
+        "about": {
+          "type": "object",
+          "description": "Structured sections for the About page."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized site owner."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of last update."
+        }
+      },
+      "required": [
+        "siteName",
+        "logoUrl",
+        "displayName",
+        "username",
+        "bio",
+        "avatarUrl",
+        "theme",
+        "about",
+        "ownerUid",
+        "updatedAt"
+      ]
+    },
+    "LinkItem": {
+      "title": "LinkItem",
+      "description": "A social media or custom link card displayed on the homepage.",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display label for the link card."
+        },
+        "url": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500,
+          "description": "Destination URL (https, mailto, tel, or tg/wa deep link)."
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional short context line shown under the title."
+        },
+        "platform": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_-]+$",
+          "description": "Platform identifier such as youtube, instagram, facebook, whatsapp, telegram, website, custom."
+        },
+        "icon": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 32,
+          "pattern": "^[a-z0-9_-]+$",
+          "description": "Icon identifier for UI rendering."
+        },
+        "order": {
+          "type": "number",
+          "description": "Zero-based display sort order."
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether the link is visible on the public page."
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "UID of the authorized owner."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "title",
+        "url",
+        "subtitle",
+        "platform",
+        "icon",
+        "order",
+        "isActive",
+        "ownerUid",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SiteOwner": {
+      "title": "SiteOwner",
+      "description": "Single immutable ownership claim record tying the site to a verified Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "claimedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "claimedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user account metadata isolated per user UID.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 160
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/site/public": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Publicly readable published profile, branding, theme, and About page configuration."
+    },
+    "/site/draft": {
+      "schema": { "$ref": "#/entities/SiteConfig" },
+      "description": "Owner-only draft configuration used for previewing changes before publishing."
+    },
+    "/site/owner": {
+      "schema": { "$ref": "#/entities/SiteOwner" },
+      "description": "Immutable owner claim record binding the site to its verified owner UID."
+    },
+    "/site/public/links/{linkId}": {
+      "schema": { "$ref": "#/entities/LinkItem" },
+      "description": "Published social and custom link cards; public visitors can only query active links."
+    },
+    "/site/draft/links/{linkId}": {
+      "schema": { "$ref": "#/entities/LinkItem" },
+      "description": "Owner-only draft link cards supporting drag-and-drop reordering before publishing."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account record strictly readable and writable only by the matching user."
+    }
+  }
+}
